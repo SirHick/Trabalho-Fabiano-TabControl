@@ -61,6 +61,9 @@ def criar_tabelas():
         if banco.REMOTO:
             for ddl in banco.ddl():
                 con.execute(ddl)
+            if "lembrete_enviado" not in banco.colunas(con, "reservas"):   # banco criado antes do lembrete
+                con.execute("ALTER TABLE reservas ADD COLUMN lembrete_enviado INTEGER NOT NULL DEFAULT 0")
+                con.execute("UPDATE reservas SET lembrete_enviado = 1")
             banco.sincronizar_sequencias(con)
             return
         con.executescript("""
@@ -86,7 +89,8 @@ def criar_tabelas():
             tablet_id     INTEGER NOT NULL REFERENCES tablets(id),
             inicio        TEXT NOT NULL,
             fim           TEXT NOT NULL,
-            status        TEXT NOT NULL DEFAULT 'ativa'     -- ativa / concluida / cancelada
+            status        TEXT NOT NULL DEFAULT 'ativa',    -- ativa / concluida / cancelada
+            lembrete_enviado INTEGER NOT NULL DEFAULT 0
         );
 
         CREATE TABLE IF NOT EXISTS emprestimos (
@@ -163,6 +167,9 @@ def criar_tabelas():
             con.execute("ALTER TABLE observacoes ADD COLUMN tipo TEXT NOT NULL DEFAULT 'observacao'")
         if "resolvido" not in colunas:
             con.execute("ALTER TABLE observacoes ADD COLUMN resolvido INTEGER NOT NULL DEFAULT 0")
+        if "lembrete_enviado" not in banco.colunas(con, "reservas"):
+            con.execute("ALTER TABLE reservas ADD COLUMN lembrete_enviado INTEGER NOT NULL DEFAULT 0")
+            con.execute("UPDATE reservas SET lembrete_enviado = 1")   # reservas antigas nao recebem lembrete
         colunas_tab = banco.colunas(con, "tablets")
         if "bateria_atualizada_em" not in colunas_tab:
             con.execute("ALTER TABLE tablets ADD COLUMN bateria_atualizada_em TEXT")
@@ -463,6 +470,62 @@ def reservar(tag_professor, codigo_tablet, inicio, fim):
     return reservar_varios(tag_professor, [codigo_tablet], inicio, fim)
 
 
+MSG_HORARIO_PASSADO = ("O horario de retirada nao pode ser anterior ao atual. Use o horario de agora ou, de preferencia, "
+                       "alguns minutos a frente (por exemplo, 3 minutos).")
+
+
+def _lembrete_ja_dispensado(inicio, agora_dt):
+    """Reserva feita com menos de 24 h de antecedencia: a confirmacao ja serve de aviso."""
+    return 1 if inicio - agora_dt < timedelta(hours=24) else 0
+
+
+def reservar_quantidade(tag_professor, quantidade, inicio, fim):
+    """Reserva uma QUANTIDADE de tablets (o sistema escolhe quais). Na retirada o professor pode pegar
+    qualquer tablet disponivel, entao um tablet com bateria baixa no dia nao atrapalha."""
+    try:
+        quantidade = int(quantidade)
+    except (TypeError, ValueError):
+        return False, "Informe a quantidade de tablets."
+    if quantidade < 1:
+        return False, "A quantidade precisa ser de pelo menos 1 tablet."
+    agora_dt = datetime.now()
+    if fim <= inicio:
+        return False, "O horario final tem que ser depois do inicial."
+    if inicio < agora_dt.replace(second=0, microsecond=0):
+        return False, MSG_HORARIO_PASSADO
+    if inicio > agora_dt + timedelta(days=DIAS_MAX_ANTECEDENCIA):
+        return False, f"Reserva muito antecipada (maximo {DIAS_MAX_ANTECEDENCIA} dias)."
+
+    ini, fi = inicio.strftime(FMT_BANCO), fim.strftime(FMT_BANCO)
+    hoje = inicio.date() == agora_dt.date()
+    with conectar() as con:
+        prof = con.execute("SELECT * FROM professores WHERE tag_rfid = ?", (tag_professor,)).fetchone()
+        if not prof:
+            return False, "Professor nao encontrado."
+        livres = []
+        for t in con.execute("SELECT * FROM tablets WHERE status <> 'manutencao' AND hardware = 'ok' "
+                             "ORDER BY bateria DESC, codigo").fetchall():
+            if hoje and t["bateria"] < BATERIA_MINIMA:
+                continue    # hoje nao da tempo de recarregar
+            if con.execute("""SELECT 1 FROM reservas WHERE tablet_id = ? AND status = 'ativa'
+                              AND inicio < ? AND fim > ?""", (t["id"], fi, ini)).fetchone():
+                continue
+            livres.append(t)
+        if len(livres) < quantidade:
+            if not livres:
+                return False, "Nenhum tablet livre nesse horario."
+            return False, f"So ha {_plural(len(livres), 'tablet livre', 'tablets livres')} nesse horario e voce pediu {quantidade}."
+        for t in livres[:quantidade]:
+            con.execute("INSERT INTO reservas (professor_id, tablet_id, inicio, fim, lembrete_enviado) VALUES (?, ?, ?, ?, ?)",
+                        (prof["id"], t["id"], ini, fi, _lembrete_ja_dispensado(inicio, agora_dt)))
+
+    periodo = f"de {inicio.strftime(FMT_TELA)} ate {fim.strftime(FMT_TELA)}"
+    enviar_email(prof["email"], "Reserva confirmada - TabControl",
+                 f"Ola {prof['nome']}, {_plural(quantidade, 'tablet foi reservado', 'tablets foram reservados')} {periodo}. "
+                 "Na retirada voce pode pegar qualquer tablet disponivel.")
+    return True, f"{_plural(quantidade, 'tablet reservado', 'tablets reservados')}."
+
+
 def reservar_varios(tag_professor, codigos, inicio, fim):
     """Reserva um ou mais tablets de uma vez para o mesmo professor (sem limite de quantidade).
     Tudo ou nada: se algum tablet nao puder ser reservado, nenhum e reservado."""
@@ -472,8 +535,8 @@ def reservar_varios(tag_professor, codigos, inicio, fim):
     agora_dt = datetime.now()
     if fim <= inicio:
         return False, "O horario final tem que ser depois do inicial."
-    if inicio < agora_dt:
-        return False, "Nao da pra reservar no passado."
+    if inicio < agora_dt.replace(second=0, microsecond=0):
+        return False, MSG_HORARIO_PASSADO
     if inicio > agora_dt + timedelta(days=DIAS_MAX_ANTECEDENCIA):
         return False, f"Reserva muito antecipada (maximo {DIAS_MAX_ANTECEDENCIA} dias)."
 
@@ -489,6 +552,8 @@ def reservar_varios(tag_professor, codigos, inicio, fim):
                 problemas.append((codigo, "Tablet nao encontrado."))
             elif tablet["status"] == "manutencao" or tablet["hardware"] != "ok":
                 problemas.append((codigo, "Esse tablet esta em manutencao (defeito registrado)."))
+            elif inicio.date() == agora_dt.date() and tablet["bateria"] < BATERIA_MINIMA:
+                problemas.append((codigo, f"Bateria baixa ({tablet['bateria']}%): nao da pra reservar para hoje antes de recarregar."))
             elif con.execute(
                     """SELECT 1 FROM reservas
                        WHERE tablet_id = ? AND status = 'ativa' AND inicio < ? AND fim > ?""",
@@ -506,8 +571,8 @@ def reservar_varios(tag_professor, codigos, inicio, fim):
                 f"{m.rstrip('.')} ({', '.join(cs)})." for m, cs in motivos.items())
 
         for tablet in livres:
-            con.execute("INSERT INTO reservas (professor_id, tablet_id, inicio, fim) VALUES (?, ?, ?, ?)",
-                        (prof["id"], tablet["id"], ini, fi))
+            con.execute("INSERT INTO reservas (professor_id, tablet_id, inicio, fim, lembrete_enviado) VALUES (?, ?, ?, ?, ?)",
+                        (prof["id"], tablet["id"], ini, fi, _lembrete_ja_dispensado(inicio, agora_dt)))
 
     periodo = f"de {inicio.strftime(FMT_TELA)} ate {fim.strftime(FMT_TELA)}"
     if len(codigos) == 1:
@@ -566,6 +631,15 @@ def retirar(tag_professor, tag_tablet):
             return False, "Tablet reservado por outro professor nesse horario."
         if reserva:
             con.execute("UPDATE reservas SET status = 'concluida' WHERE id = ?", (reserva["id"],))
+        else:
+            # reservou por quantidade: este tablet cobre uma das reservas pendentes dele (libera o tablet provisorio)
+            pendente = con.execute(
+                """SELECT id FROM reservas WHERE professor_id = ? AND status = 'ativa'
+                   AND inicio <= ? AND fim >= ? ORDER BY inicio, id""",
+                (prof["id"], limite, agora_dt.strftime(FMT_BANCO))).fetchone()
+            if pendente:
+                con.execute("UPDATE reservas SET status = 'concluida', tablet_id = ? WHERE id = ?",
+                            (tablet["id"], pendente["id"]))
 
         con.execute(
             """INSERT INTO emprestimos (professor_id, tablet_id, retirada, bateria_retirada)
@@ -753,52 +827,93 @@ def verificar_alertas():
 
 
 def _verificar_alertas():
-    """Procura reservas problematicas, cria os alertas novos e envia os e-mails. Pode rodar quantas vezes quiser."""
+    """Procura reservas problematicas, cria os alertas novos e envia os e-mails. Pode rodar quantas vezes quiser.
+    Reservas feitas juntas (mesmo professor, inicio e fim) geram um unico alerta."""
     agora_dt = datetime.now()
     limite_ret = (agora_dt - timedelta(minutes=ATRASO_RETIRADA_MIN)).strftime(FMT_BANCO)
     limite_dev = (agora_dt - timedelta(minutes=ATRASO_DEVOLUCAO_MIN)).strftime(FMT_BANCO)
     agora_s = agora_dt.strftime(FMT_BANCO)
+    rep = ("(SELECT MIN(x.id) FROM reservas x WHERE x.professor_id = r.professor_id "
+           "AND x.inicio = r.inicio AND x.fim = r.fim)")
     novos = []
+    lembretes = []
+
+    def grupos(linhas):
+        g = {}
+        for r in linhas:
+            g.setdefault(r["rep"], []).append(r)
+        return g
+
     with conectar() as con:
         # 1) reserva ativa cujo horario ja comecou ha mais de X min e ninguem retirou
-        for r in con.execute("""SELECT r.id, r.professor_id, r.tablet_id, r.inicio, r.fim, p.nome, p.email, t.codigo
-                                FROM reservas r JOIN professores p ON p.id = r.professor_id
-                                JOIN tablets t ON t.id = r.tablet_id
-                                WHERE r.status = 'ativa' AND (r.inicio <= ? OR r.fim <= ?)""", (limite_ret, agora_s)).fetchall():
-            msg = (f"{r['nome']} reservou o {r['codigo']} para {para_tela(r['inicio'])} "
+        pend = con.execute(f"""SELECT r.id, {rep} AS rep, r.professor_id, r.tablet_id, r.inicio, r.fim, p.nome, p.email
+                               FROM reservas r JOIN professores p ON p.id = r.professor_id
+                               WHERE r.status = 'ativa' AND (r.inicio <= ? OR r.fim <= ?)""",
+                           (limite_ret, agora_s)).fetchall()
+        for rid, itens in grupos(pend).items():
+            r, n = itens[0], len(itens)
+            msg = (f"{r['nome']} reservou {_plural(n, 'tablet', 'tablets')} para {para_tela(r['inicio'])} "
                    f"e ainda não retirou (reserva até {para_tela(r['fim'])}).")
-            if _registrar_alerta(con, "nao_retirada", r, msg):
+            if _registrar_alerta(con, "nao_retirada", {"id": rid, "professor_id": r["professor_id"],
+                                                       "tablet_id": r["tablet_id"]}, msg):
                 novos.append(("nao_retirada", r, msg))
+        # lembrete: faltam 24 h ou menos para a retirada e o professor ainda nao foi avisado
+        em_24h = (agora_dt + timedelta(hours=24)).strftime(FMT_BANCO)
+        aviso = con.execute(f"""SELECT r.id, {rep} AS rep, r.inicio, r.fim, p.nome, p.email
+                                FROM reservas r JOIN professores p ON p.id = r.professor_id
+                                WHERE r.status = 'ativa' AND r.lembrete_enviado = 0
+                                  AND r.inicio > ? AND r.inicio <= ?""", (agora_s, em_24h)).fetchall()
+        for rid, itens in grupos(aviso).items():
+            lembretes.append((itens[0], len(itens)))
+            for i in itens:
+                con.execute("UPDATE reservas SET lembrete_enviado = 1 WHERE id = ?", (i["id"],))
         # reserva que terminou sem retirada: expira (libera o horario)
         con.execute("UPDATE reservas SET status = 'expirada' WHERE status = 'ativa' AND fim < ?", (agora_s,))
         # 2) tablet retirado numa reserva e nao devolvido depois do fim
-        for r in con.execute("""SELECT DISTINCT r.id, r.professor_id, r.tablet_id, r.inicio, r.fim, p.nome, p.email, t.codigo
-                                FROM reservas r JOIN professores p ON p.id = r.professor_id
-                                JOIN tablets t ON t.id = r.tablet_id
-                                JOIN emprestimos e ON e.professor_id = r.professor_id AND e.tablet_id = r.tablet_id
-                                WHERE r.status = 'concluida' AND e.devolucao IS NULL
-                                  AND e.retirada <= r.fim AND r.fim <= ?""", (limite_dev,)).fetchall():
-            msg = (f"{r['nome']} ainda não devolveu o {r['codigo']} "
-                   f"(devolução prevista para {para_tela(r['fim'])}).")
-            if _registrar_alerta(con, "devolucao_atrasada", r, msg):
+        dev = con.execute(f"""SELECT DISTINCT r.id, {rep} AS rep, r.professor_id, r.tablet_id, r.inicio, r.fim,
+                                     p.nome, p.email, t.codigo
+                              FROM reservas r JOIN professores p ON p.id = r.professor_id
+                              JOIN tablets t ON t.id = r.tablet_id
+                              JOIN emprestimos e ON e.professor_id = r.professor_id AND e.tablet_id = r.tablet_id
+                              WHERE r.status = 'concluida' AND e.devolucao IS NULL
+                                AND e.retirada <= r.fim AND r.fim <= ?""", (limite_dev,)).fetchall()
+        for rid, itens in grupos(dev).items():
+            r, n = itens[0], len(itens)
+            codigos = ", ".join(sorted(i["codigo"] for i in itens))
+            msg = (f"{r['nome']} ainda não devolveu {_plural(n, 'tablet', 'tablets')} ({codigos}); "
+                   f"devolução prevista para {para_tela(r['fim'])}.")
+            r = dict(r, codigos=codigos, n=n)
+            if _registrar_alerta(con, "devolucao_atrasada", {"id": rid, "professor_id": r["professor_id"],
+                                                             "tablet_id": r["tablet_id"]}, msg):
                 novos.append(("devolucao_atrasada", r, msg))
         # 3) resolve sozinho o que ja foi sanado
         con.execute("""UPDATE alertas SET resolvido = 1 WHERE resolvido = 0 AND tipo = 'nao_retirada'
-                       AND reserva_id IN (SELECT id FROM reservas WHERE status IN ('concluida', 'cancelada'))""")
+                       AND NOT EXISTS (SELECT 1 FROM reservas x JOIN reservas g ON g.id = alertas.reserva_id
+                                       WHERE x.professor_id = g.professor_id AND x.inicio = g.inicio
+                                         AND x.fim = g.fim AND x.status = 'ativa')""")
         con.execute("""UPDATE alertas SET resolvido = 1 WHERE resolvido = 0 AND tipo = 'devolucao_atrasada'
-                       AND NOT EXISTS (SELECT 1 FROM emprestimos e WHERE e.professor_id = alertas.professor_id
-                                       AND e.tablet_id = alertas.tablet_id AND e.devolucao IS NULL)""")
+                       AND NOT EXISTS (SELECT 1 FROM reservas x JOIN reservas g ON g.id = alertas.reserva_id
+                                       JOIN emprestimos e ON e.professor_id = x.professor_id AND e.tablet_id = x.tablet_id
+                                       WHERE x.professor_id = g.professor_id AND x.inicio = g.inicio
+                                         AND x.fim = g.fim AND x.status = 'concluida' AND e.devolucao IS NULL)""")
+    for r, n in lembretes:
+        assunto = "Lembrete de reserva - TabControl"
+        texto = (f"Olá {r['nome']}, lembrete: sua reserva de {_plural(n, 'tablet', 'tablets')} está agendada: "
+                 f"de {para_tela(r['inicio'])} até {para_tela(r['fim'])}. "
+                 "Retire no horário reservado e, se não precisar mais, cancele no TabControl para liberar os tablets.")
+        enviar_email(r["email"], assunto, texto, _aviso_html(assunto, texto))
     if novos:
         coordenacao = _destinos_coordenacao()
         for tipo, r, msg in novos:
             if tipo == "nao_retirada":
-                assunto = f"Reserva não retirada - {r['codigo']}"
-                para_prof = (f"Olá {r['nome']}, sua reserva do tablet {r['codigo']} para {para_tela(r['inicio'])} "
-                             f"ainda não foi retirada. Se não precisar mais, cancele no TabControl para liberar o tablet.")
+                assunto = "Reserva não retirada"
+                para_prof = (f"Olá {r['nome']}, sua reserva de tablets para {para_tela(r['inicio'])} "
+                             f"ainda não foi retirada. Se não precisar mais, cancele no TabControl para liberar os tablets.")
             else:
-                assunto = f"Devolução pendente - {r['codigo']}"
-                para_prof = (f"Olá {r['nome']}, o prazo de devolução do tablet {r['codigo']} "
-                             f"({para_tela(r['fim'])}) terminou. Por favor, devolva-o ao armário.")
+                assunto = "Devolução pendente"
+                para_prof = (f"Olá {r['nome']}, o prazo de devolução ({para_tela(r['fim'])}) terminou e "
+                             f"{'ainda falta devolver: ' + r['codigos'] if r['n'] > 1 else 'o tablet ' + r['codigos'] + ' ainda não foi devolvido'}. "
+                             "Por favor, devolva ao armário.")
             enviar_email(r["email"], assunto, para_prof, _aviso_html(assunto, para_prof))
             for d in coordenacao:
                 if d.lower() != str(r["email"]).lower():

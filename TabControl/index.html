@@ -174,6 +174,7 @@ dialog h1{font:700 24px/1.15 var(--titulo)}
 dialog .cab-d{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px}
 dialog .sep{border-top:1px solid var(--line);margin:18px 0 0;padding-top:16px}
 .aviso{border-radius:var(--r-sm);padding:10px 14px;font-size:14px;background:var(--warn-bg);color:var(--warn);margin:12px 0}
+.aviso.aviso-info{background:var(--primary-soft);color:var(--ink);margin:0 0 14px}
 .linha-botoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 #toast{position:fixed;right:22px;bottom:22px;padding:12px 18px;border-radius:var(--r-sm);color:#fffffe;font-weight:500;background:#0f7a4d;transform:translateY(120px);transition:transform .25s;max-width:min(380px,calc(100vw - 44px));z-index:200;box-shadow:var(--sombra-forte)}
 #toast.on{transform:none}#toast.erro{background:#b42318}
@@ -189,6 +190,7 @@ body:not([data-papel]) .nav,body:not([data-papel]) .so-admin,body:not([data-pape
 [data-v=obs],body[data-aba=obs]{--aba:#3a56c8;--aba-on:#fffffe}
 [data-v=alertas],body[data-aba=alertas]{--aba:#c2410c;--aba-on:#fffffe}
 [data-v=cadastros],body[data-aba=cadastros]{--aba:#97cbe3;--aba-on:#06121f}
+[data-v=contas],body[data-aba=contas]{--aba:#7fb2d6;--aba-on:#06121f}
 [data-theme=dark] [data-v=painel],[data-theme=dark] body[data-aba=painel]{--aba:#55b3ff;--aba-on:#06121f}
 [data-theme=dark] [data-v=historico],[data-theme=dark] body[data-aba=historico]{--aba:#7aa2ff;--aba-on:#06121f}
 [data-theme=dark] [data-v=acessos],[data-theme=dark] body[data-aba=acessos]{--aba:#4fa3e0;--aba-on:#06121f}
@@ -390,6 +392,7 @@ dialog.paleta{width:min(560px,94vw);padding:0;margin-top:12vh;overflow:hidden}
     <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
     <symbol id="i-sair" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
     <symbol id="i-livre" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></symbol>
+    <symbol id="i-conta" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 11-4.6M17 13v-1.5a2.5 2.5 0 0 1 5 0V13M16 13h7v7h-7z"/></symbol>
     <symbol id="i-pessoa" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
     <symbol id="i-chave" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3 17.7V21h3.3l.7-.7V18h2v-2h2l1.6-1.6a4 4 0 0 0 4.4-5.1z"/></symbol>
     <symbol id="i-bateria" viewBox="0 0 24 24"><rect x="2" y="8" width="17" height="9" rx="2"/><path d="M22 11v3M6 11v3"/></symbol>
@@ -417,6 +420,7 @@ dialog.paleta{width:min(560px,94vw);padding:0;margin-top:12vh;overflow:hidden}
       <div class="grupo">Gestão</div>
       <button class="nav" data-v="obs" title="Alt+5"><span class="ib"><svg class="ico"><use href="#i-obs"/></svg></span>Observações<span class="n" id="nDefeitos" hidden></span></button>
       <button class="nav" data-v="cadastros" title="Alt+6"><span class="ib"><svg class="ico"><use href="#i-cad"/></svg></span>Cadastros</button>
+      <button class="nav" data-v="contas" title="Alt+7"><span class="ib"><svg class="ico"><use href="#i-conta"/></svg></span>Contas de acesso</button>
     </nav>
     <div class="parc" aria-label="Parceiros">
       <small>Centro WEG · SENAI</small>
@@ -465,6 +469,7 @@ dialog.paleta{width:min(560px,94vw);padding:0;margin-top:12vh;overflow:hidden}
           <img class="hero-logo" id="heroLogo" data-img="tabcontrol" alt="TabControl" width="720" height="470">
         </div>
         <p class="intro" id="introArm">Clique em um tablet para retirar, devolver ou atualizar a leitura. Clique nos números para filtrar.</p>
+        <p class="aviso aviso-info" role="note"><b>Como ler os números:</b> um tablet <b>livre</b> é aquele que nenhum professor retirou ainda. O tablet só passa a contar como <b>emprestado</b> quando é de fato retirado no armário; uma reserva, sozinha, não tira o tablet da lista de livres.</p>
         <div class="kpis" id="kpis"></div>
         <div class="busca-arm"><svg class="ico"><use href="#i-busca"/></svg><input id="buscaArm" type="search" placeholder="Buscar tablet, tag ou professor…  ( / )" aria-label="Buscar tablet, tag ou professor"></div>
         <div class="barra-filtros" id="filtroArmario" role="group" aria-label="Filtrar tablets"></div>
@@ -495,18 +500,12 @@ dialog.paleta{width:min(560px,94vw);padding:0;margin-top:12vh;overflow:hidden}
         <div class="duas" id="duasRes">
           <div class="cartao">
             <h2>Nova reserva</h2>
-            <p class="leg">Escolha o professor, quantos tablets quiser e o período.</p>
+            <p class="leg">Escolha o professor, a quantidade de tablets e o período.</p>
             <form data-act="reservar">
               <label class="so-admin">Professor<select class="sp" name="tag_professor" required></select></label>
-              <fieldset class="tabs-sel" id="resTablets">
-                <legend>Tablets</legend>
-                <div class="tabs-sel-topo">
-                  <button class="btn sec sm" type="button" data-sel="todos">Selecionar todos</button>
-                  <button class="btn sec sm" type="button" data-sel="nenhum">Limpar</button>
-                  <span class="dica" id="resCont" aria-live="polite">Nenhum selecionado</span>
-                </div>
-                <div class="tabs-sel-lista" id="resLista"></div>
-              </fieldset>
+              <label>Quantidade de tablets<input type="number" name="quantidade" min="1" value="1" required inputmode="numeric"></label>
+              <p class="dica" id="resDisp" aria-live="polite">Informe o período para ver quantos tablets estão disponíveis.</p>
+              <p class="aviso" role="note"><b>Horário de retirada:</b> só pode ser o horário atual ou posterior, nunca anterior. Ao reservar para agora, escolha de preferência uns <b>3 minutos</b> à frente, para dar tempo de registrar a reserva antes da retirada. Você receberá um e-mail de lembrete 1 dia antes. <br><button class="btn sec" type="button" id="btnAgora3" style="margin-top:8px">Usar agora + 3 min</button></p>
               <div class="linha2">
                 <label>Data de início<input type="date" name="inicio_data" required></label>
                 <label>Horário<input type="time" name="inicio_hora" required></label>
@@ -515,8 +514,8 @@ dialog.paleta{width:min(560px,94vw);padding:0;margin-top:12vh;overflow:hidden}
                 <label>Data de término<input type="date" name="fim_data" required></label>
                 <label>Horário<input type="time" name="fim_hora" required></label>
               </div>
-              <p class="dica">Com até 7 dias de antecedência. Não há limite de tablets por professor. Se algum não puder ser reservado, nenhum é, e a mensagem diz qual.</p>
-              <button class="btn">Reservar tablets</button>
+              <p class="dica">Com até 7 dias de antecedência. Você reserva só a quantidade: o sistema separa os tablets e, na retirada, vale qualquer tablet disponível (inclusive se algum estiver com bateria baixa no dia).</p>
+              <button class="btn">Reservar</button>
             </form>
           </div>
           <div class="cartao">
@@ -589,7 +588,7 @@ dialog.paleta{width:min(560px,94vw);padding:0;margin-top:12vh;overflow:hidden}
 
       <!-- ===== Cadastros ===== -->
       <section class="view" id="cadastros">
-        <p class="intro">Gerencie professores e tablets em um só lugar. Cada cadastro precisa de uma tag RFID única.</p>
+        <p class="intro">Cadastre professores e tablets. Cada cadastro precisa de uma tag RFID única. As contas de acesso ao sistema ficam na aba Contas.</p>
         <div class="kpis tres" id="cadStats"></div>
         <div class="duas-iguais">
           <div class="cartao cartao-form">
@@ -622,6 +621,11 @@ dialog.paleta{width:min(560px,94vw);padding:0;margin-top:12vh;overflow:hidden}
           <div class="cabeca-lista"><div><h2>Tablets cadastrados</h2><p>Equipamentos do armário e a situação de cada um.</p></div></div>
           <div class="tbl" id="tTabs"></div>
         </div>
+      </section>
+
+      <!-- ===== Contas de acesso ===== -->
+      <section class="view" id="contas">
+        <p class="intro">Crie e gerencie as contas que entram no sistema. O cadastro de professores e tablets fica na aba Cadastros.</p>
         <div class="cartao" id="cEmail" style="margin-bottom:20px">
           <div class="cabeca-lista"><div><h2>E-mail (Gmail)</h2><p>Usado para redefinição de senha e avisos de reserva. A configuração fica no arquivo .env do servidor.</p></div></div>
           <p id="cEmailStatus" style="margin:6px 0 14px">Verificando…</p>
@@ -730,7 +734,7 @@ $('#btnMenu').onclick=()=>menu(!document.body.classList.contains('menu-aberto'))
 $('#scrim').onclick=()=>menu(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
 
-const TITULOS={painel:['Operação','Armário de tablets'],reservas:['Operação','Reservas'],alertas:['Operação','Alertas'],historico:['Operação','Histórico'],acessos:['Operação','Acessos ao armário'],obs:['Gestão','Observações'],cadastros:['Gestão','Cadastros']};
+const TITULOS={painel:['Operação','Armário de tablets'],reservas:['Operação','Reservas'],alertas:['Operação','Alertas'],historico:['Operação','Histórico'],acessos:['Operação','Acessos ao armário'],obs:['Gestão','Observações'],cadastros:['Gestão','Cadastros'],contas:['Gestão','Contas de acesso']};
 function ir(v){
   if(!PODE(v))v='painel';
   $$('.nav').forEach(b=>{if(b.dataset.v===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
@@ -748,14 +752,14 @@ document.addEventListener('submit',async e=>{
   const f=e.target;if(!f.dataset.act)return;e.preventDefault();
   const dados=Object.fromEntries(new FormData(f));
   if(f.dataset.act==='reservar'){
-    dados.codigos=[...f.querySelectorAll('input[name=codigos]:checked')].map(i=>i.value);
-    if(!dados.codigos.length){toast('Escolha pelo menos um tablet.',false);return}
+    dados.quantidade=parseInt(dados.quantidade,10);
+    if(!(dados.quantidade>=1)){toast('Informe a quantidade de tablets.',false);return}
     dados.inicio=dados.inicio_data+'T'+dados.inicio_hora;
     dados.fim=dados.fim_data+'T'+dados.fim_hora;
     if(dados.fim<=dados.inicio){toast('O término precisa ser depois do início.',false);return}
     ['inicio_data','inicio_hora','fim_data','fim_hora'].forEach(k=>delete dados[k]);
   }
-  if(await act(f.dataset.act,dados,'close' in f.dataset)){f.reset();if(f.dataset.act==='reservar'){contarReserva();CAL.sel=null;renderCalendario()}}
+  if(await act(f.dataset.act,dados,'close' in f.dataset)){f.reset();if(f.dataset.act==='reservar'){f.quantidade.value=1;CAL.sel=null;renderCalendario();renderTabletsReserva()}}
 });
 document.addEventListener('submit',async e=>{
   if(e.target.id!=='fEmailTeste')return;e.preventDefault();
@@ -768,6 +772,15 @@ function limitesReserva(){
   $$('#reservas input[type=date]').forEach(i=>{i.min=d(0);i.max=d(7)});
 }
 limitesReserva();
+$('#btnAgora3').addEventListener('click',()=>{
+  const f=$('#duasRes form[data-act=reservar]'),x=new Date(Date.now()+3*60000),p=n=>String(n).padStart(2,'0');
+  const dia=x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate()),hora=p(x.getHours())+':'+p(x.getMinutes());
+  f.inicio_data.value=dia;f.inicio_hora.value=hora;
+  if(!f.fim_data.value||f.fim_data.value<dia)f.fim_data.value=dia;
+  if(!f.fim_hora.value||(f.fim_data.value===dia&&f.fim_hora.value<=hora)){const y=new Date(x.getTime()+60*60000);f.fim_data.value=y.getFullYear()+'-'+p(y.getMonth()+1)+'-'+p(y.getDate());f.fim_hora.value=p(y.getHours())+':'+p(y.getMinutes())}
+  f.dispatchEvent(new Event('input',{bubbles:true}));
+  CAL.sel=dia;const[a,m]=dia.split('-');CAL.mes=new Date(+a,+m-1,1);renderCalendario();
+});
 
 /* ---------- ações por delegação (sem JS dentro de atributos) ---------- */
 document.addEventListener('click',async e=>{
@@ -777,7 +790,11 @@ document.addEventListener('click',async e=>{
   if(d.do==='abrir')abrir(d.codigo);
   if(d.do==='dispensar'){act('alerta_dispensar',{id:+d.id});return}
   if(d.do==='verAlertas'){ir('alertas');return}
-  else if(d.do==='cancelar')act('cancelar',{id:+d.id,tag_professor:d.tag});
+  else if(d.do==='cancelar'){
+    const ids=String(d.id).split(',');let ok=true;
+    for(const id of ids){const r=await api('cancelar',{id:+id,tag_professor:d.tag});if(!r.ok){toast(r.msg,false);ok=false;break}}
+    if(ok){toast(ids.length>1?'Reservas canceladas.':'Reserva cancelada.',true);await load()}
+  }
   else if(d.do==='excluir')excluir(d.tipo,+d.id);
   else if(d.do==='senha-conta')senhaConta(+d.id);
   else if(d.do==='excluir-conta')excluirConta(+d.id);
@@ -844,10 +861,6 @@ function renderProfessores(){
 }
 $('#buscaProf').addEventListener('input',renderProfessores);
 
-function contarReserva(){
-  const n=$$('#resLista input:checked').length;
-  $('#resCont').textContent=n?`${n} ${n>1?'selecionados':'selecionado'}`:'Nenhum selecionado';
-}
 /* ---------- calendário de reservas ---------- */
 const CAL={mes:null,sel:null};
 const isoDia=d=>d.toLocaleDateString('sv-SE');
@@ -855,9 +868,17 @@ const tabletUsavel=t=>!(t.status==='manutencao'||t.hardware!=='ok');
 function reservasDoDia(dia){      // reservas ativas que tocam o dia (texto "AAAA-MM-DD HH:MM" compara direto)
   return S.reservas.filter(r=>r.status==='ativa'&&r.inicio<=dia+' 23:59'&&r.fim>dia+' 00:00');
 }
+function agrupar(rs){       // reservas feitas juntas (mesmo professor, início, fim e situação) viram uma linha
+  const m=new Map();
+  rs.forEach(r=>{const k=[r.nome,r.inicio,r.fim,r.status].join('|');
+    if(!m.has(k))m.set(k,{nome:r.nome,inicio:r.inicio,fim:r.fim,status:r.status,tag:r.tag_professor,minha:r.minha,ids:[],codigos:[],n:0});
+    const g=m.get(k);g.ids.push(r.id);g.codigos.push(r.codigo);g.n++});
+  return [...m.values()];
+}
 function livresDoDia(dia){
   const ocupados=new Set(reservasDoDia(dia).map(r=>r.codigo));
-  const usaveis=S.tablets.filter(tabletUsavel);
+  const hoje=dia===isoDia(new Date());    // hoje não dá tempo de recarregar: bateria baixa não conta como livre
+  const usaveis=S.tablets.filter(t=>tabletUsavel(t)&&!(hoje&&t.bateria<BAT_MIN));
   return {livres:usaveis.filter(t=>!ocupados.has(t.codigo)),total:usaveis.length,ocupados};
 }
 function renderCalendario(){
@@ -892,9 +913,9 @@ function renderDiaCalendario(){
   const nome=new Date(+a,+me-1,+di).toLocaleDateString('pt-BR',{weekday:'long'});
   box.hidden=false;
   box.innerHTML=`<h3 style="text-transform:capitalize">${nome}, ${di}/${me}</h3>
-    <p><b>${livres.length}</b> de ${total} tablet${total===1?'':'s'} livre${livres.length===1?'':'s'} o dia todo${livres.length?': '+livres.map(t=>esc(t.codigo)).join(', '):''}.</p>`
-    +(rs.length?`<p>Reservas neste dia:</p><ul>${rs.map(r=>`<li><b>${esc(r.codigo)}</b>, ${esc(r.nome)}, ${fmt(r.inicio)} até ${fmt(r.fim)}</li>`).join('')}</ul>`:'<p>Nenhuma reserva neste dia.</p>')
-    +'<p class="dica">A data já foi preenchida no formulário. Informe os horários e escolha os tablets.</p>';
+    <p><b>${livres.length}</b> de ${total} tablet${total===1?'':'s'} livre${livres.length===1?'':'s'} o dia todo.</p>`
+    +(rs.length?`<p>Reservas neste dia:</p><ul>${agrupar(rs).map(g=>`<li><b>${g.n}</b> ${g.n===1?'tablet':'tablets'}, ${esc(g.nome)}, ${fmt(g.inicio)} até ${fmt(g.fim)}</li>`).join('')}</ul>`:'<p>Nenhuma reserva neste dia.</p>')
+    +'<p class="dica">A data já foi preenchida no formulário. Informe os horários e a quantidade de tablets.</p>';
 }
 $('#calGrade').addEventListener('click',e=>{
   const b=e.target.closest('[data-dia]');if(!b)return;
@@ -907,23 +928,26 @@ $('#calGrade').addEventListener('click',e=>{
 });
 $('#calAnt').addEventListener('click',()=>{CAL.mes=new Date(CAL.mes.getFullYear(),CAL.mes.getMonth()-1,1);renderCalendario()});
 $('#calProx').addEventListener('click',()=>{CAL.mes=new Date(CAL.mes.getFullYear(),CAL.mes.getMonth()+1,1);renderCalendario()});
-function renderTabletsReserva(){
-  const marcados=new Set([...$$('#resLista input:checked')].map(i=>i.value));
-  $('#resLista').innerHTML=S.tablets.length?S.tablets.map(t=>{
-    const manut=t.status==='manutencao'||t.hardware!=='ok';
-    const dia=document.querySelector('#duasRes [name=inicio_data]').value,rdia=dia?reservasDoDia(dia).filter(r=>r.codigo===t.codigo):[];
-    const sub=manut?'Em manutenção':rdia.length?'Com reserva neste dia':t.status==='emprestado'?'Emprestado agora':'Livre';
-    return `<label class="${manut?'off':''}"><input type="checkbox" name="codigos" value="${esc(t.codigo)}" ${manut?'disabled':''}><span>${esc(t.codigo)}<small>${sub}</small></span></label>`;
-  }).join(''):'<span class="dica">Nenhum tablet cadastrado.</span>';
-  $$('#resLista input').forEach(i=>{i.checked=marcados.has(i.value)&&!i.disabled});   // por propriedade: f.reset() desmarca tudo
-  contarReserva();
+function disponiveisNoPeriodo(ini,fim){     // ini/fim: "AAAA-MM-DD HH:MM"
+  const hoje=ini.slice(0,10)===isoDia(new Date());
+  const ocupados=new Set(S.reservas.filter(r=>r.status==='ativa'&&r.inicio<fim&&r.fim>ini).map(r=>r.codigo));
+  return S.tablets.filter(t=>tabletUsavel(t)&&!(hoje&&t.bateria<BAT_MIN)&&!ocupados.has(t.codigo)).length;
 }
-$('#resTablets').addEventListener('change',contarReserva);
-$('#duasRes [name=inicio_data]').addEventListener('change',e=>{CAL.sel=e.target.value||null;if(CAL.sel){const[a,m]=CAL.sel.split('-');CAL.mes=new Date(+a,+m-1,1)}renderCalendario();renderTabletsReserva()});
-$('#resTablets').addEventListener('click',e=>{
-  const b=e.target.closest('[data-sel]');if(!b)return;
-  $$('#resLista input:not(:disabled)').forEach(i=>i.checked=b.dataset.sel==='todos');contarReserva();
-});
+function renderTabletsReserva(){            // mostra quantos tablets estão disponíveis no período escolhido
+  const f=$('#duasRes form[data-act=reservar]'),av=$('#resDisp'),q=f.quantidade;
+  const di=f.inicio_data.value,hi=f.inicio_hora.value,df=f.fim_data.value,hf=f.fim_hora.value;
+  if(di&&hi&&df&&hf&&di+' '+hi<df+' '+hf){
+    const n=disponiveisNoPeriodo(di+' '+hi,df+' '+hf);
+    av.textContent=n?`${n} ${n===1?'tablet disponível':'tablets disponíveis'} nesse período.`:'Nenhum tablet disponível nesse período.';
+    q.max=Math.max(n,1);
+  }else if(di){
+    const {livres,total}=livresDoDia(di);
+    av.textContent=`${livres.length} de ${total} tablets livres o dia todo. Informe os horários para ver a disponibilidade exata.`;
+    q.removeAttribute('max');
+  }else{av.textContent='Informe o período para ver quantos tablets estão disponíveis.';q.removeAttribute('max')}
+}
+$('#duasRes [name=inicio_data]').addEventListener('change',e=>{CAL.sel=e.target.value||null;if(CAL.sel){const[a,m]=CAL.sel.split('-');CAL.mes=new Date(+a,+m-1,1)}renderCalendario()});
+$('#duasRes form[data-act=reservar]').addEventListener('input',renderTabletsReserva);
 function renderAlertas(){
   const ativos=S.alertas.filter(a=>!a.resolvido),res=S.alertas.filter(a=>a.resolvido);
   const nb=$('#nAlertas');nb.hidden=!ativos.length;nb.textContent=ativos.length;nb.title=ativos.length+' alerta(s) ativo(s)';
@@ -954,9 +978,9 @@ function render(){
   renderTabletsReserva();
   renderCalendario();
   const rc={ativa:'info',concluida:'ok',cancelada:'neutro',expirada:'neutro'};
-  $('#tReservas').innerHTML=tabela(['Professor','Tablet','Início','Fim','Situação',''],S.reservas.map(r=>
-    `<tr><td>${esc(r.nome)}</td><td><b>${esc(r.codigo)}</b></td><td>${fmt(r.inicio)}</td><td>${fmt(r.fim)}</td><td>${chip(esc(r.status),rc[r.status]||'neutro')}</td>
-    <td class="acao">${r.status=='ativa'&&(ADMIN()||r.minha)?`<button class="btn sec sm" data-do="cancelar" data-id="${r.id}" data-tag="${esc(r.tag_professor)}">Cancelar</button>`:''}</td></tr>`),
+  $('#tReservas').innerHTML=tabela(['Professor','Tablets','Início','Fim','Situação',''],agrupar(S.reservas).map(g=>
+    `<tr><td>${esc(g.nome)}</td><td><b>${g.n}</b> ${g.n===1?'tablet':'tablets'}${g.status==='concluida'?`<br><small class="dica">${g.codigos.map(esc).join(', ')}</small>`:''}</td><td>${fmt(g.inicio)}</td><td>${fmt(g.fim)}</td><td>${chip(esc(g.status),rc[g.status]||'neutro')}</td>
+    <td class="acao">${g.status=='ativa'&&(ADMIN()||g.minha)?`<button class="btn sec sm" data-do="cancelar" data-id="${g.ids.join(',')}" data-tag="${esc(g.tag)}">Cancelar</button>`:''}</td></tr>`),
     'Nenhuma reserva ainda. Use o formulário ao lado para criar a primeira.');
 
   renderHistorico();
@@ -1467,8 +1491,8 @@ function festa(origem){
 }
 
 /* ---------- paleta de comandos (Ctrl K ou /) ---------- */
-const ORDEM=['painel','reservas','alertas','historico','acessos','obs','cadastros'];
-const ICONE_ABA={painel:'armario',reservas:'reserva',alertas:'alerta',historico:'hist',acessos:'acesso',obs:'obs',cadastros:'cad'};
+const ORDEM=['painel','reservas','alertas','historico','acessos','obs','cadastros','contas'];
+const ICONE_ABA={painel:'armario',reservas:'reserva',alertas:'alerta',historico:'hist',acessos:'acesso',obs:'obs',cadastros:'cad',contas:'conta'};
 let paletaItens=[],paletaSel=0;
 function itensPaleta(){
   const abas=ORDEM.filter(PODE).map((v,i)=>({g:'Ir para',v,ic:ICONE_ABA[v],t:TITULOS[v][1],dica:'Alt+'+(i+1),run:()=>ir(v)}));
@@ -1512,7 +1536,7 @@ document.addEventListener('keydown',e=>{
   const t=e.target,digitando=/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();paleta();return}
   if(e.key==='/'&&!digitando&&!document.querySelector('dialog[open]')){e.preventDefault();paleta();return}
-  if(e.altKey&&!e.ctrlKey&&/^Digit[1-7]$/.test(e.code)&&!document.querySelector('dialog[open]')){e.preventDefault();const v=ORDEM.filter(PODE)[+e.code.slice(5)-1];if(v)ir(v)}
+  if(e.altKey&&!e.ctrlKey&&/^Digit[1-8]$/.test(e.code)&&!document.querySelector('dialog[open]')){e.preventDefault();const v=ORDEM.filter(PODE)[+e.code.slice(5)-1];if(v)ir(v)}
 });
 
 /* ---------- logos dos parceiros: se o arquivo faltar, o bloco some ---------- */

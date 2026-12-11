@@ -224,7 +224,8 @@ DDL_POSTGRES = [
         tablet_id INTEGER NOT NULL REFERENCES tablets(id),
         inicio VARCHAR(32) NOT NULL,
         fim VARCHAR(32) NOT NULL,
-        status VARCHAR(20) NOT NULL DEFAULT 'ativa'
+        status VARCHAR(20) NOT NULL DEFAULT 'ativa',
+        lembrete_enviado INTEGER NOT NULL DEFAULT 0
     )""",
     """CREATE TABLE IF NOT EXISTS emprestimos (
         id SERIAL PRIMARY KEY,

@@ -214,8 +214,10 @@ def data(texto):
 ACOES = {
     "retirar": lambda d: tc.retirar(d["tag_professor"], d["tag_tablet"]),
     "devolver": lambda d: tc.devolver(d["tag_tablet"], int(d["bateria"]), d["hardware"]),
-    "reservar": lambda d: tc.reservar_varios(d["tag_professor"], d["codigos"] if isinstance(d.get("codigos"), list)
-                                             else [d["codigo"]], data(d["inicio"]), data(d["fim"])),
+    "reservar": lambda d: (tc.reservar_quantidade(d["tag_professor"], d["quantidade"], data(d["inicio"]), data(d["fim"]))
+                           if "quantidade" in d else
+                           tc.reservar_varios(d["tag_professor"], d["codigos"] if isinstance(d.get("codigos"), list)
+                                              else [d["codigo"]], data(d["inicio"]), data(d["fim"]))),
     "cancelar": lambda d: tc.cancelar_reserva(int(d["id"]), d["tag_professor"]),
     "professor": lambda d: tc.cadastrar_professor(d["nome"], d["email"], d["tag"]),
     "tablet": lambda d: tc.cadastrar_tablet(d["codigo"], d["tag"]),

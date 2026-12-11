@@ -66,7 +66,7 @@ Há três perfis. Quem já tinha conta antes continua **administrador**.
 - **Reservas em lote:** na aba Reservas, marque quantos tablets quiser (ou "Selecionar todos") e reserve todos de uma vez para o mesmo professor. Não há limite de quantidade. A operação é "tudo ou nada": se algum tablet estiver em manutenção ou já reservado no horário, nenhum é reservado e a mensagem informa quais.
 - **Foto de perfil:** em Meu perfil > Foto de perfil, envie PNG, JPG, WEBP ou GIF de até 2 MB. O formato é conferido pelo conteúdo do arquivo (SVG não é aceito). A foto fica no banco (tabela `fotos_usuario`), então também vai para o MySQL e é incluída por `migrar_para_mysql.py`. Ao escolher um dos avatares de pixels ou clicar em "Remover foto", a foto é apagada ao salvar.
 
-- **Calendário de reservas:** na aba Reservas, o calendário mostra, para cada dia dentro do prazo de 7 dias, quantos tablets estão livres o dia todo (verde: há livres; amarelo: poucos; vermelho: nenhum). Clicar em um dia preenche as datas do formulário e mostra quem reservou o quê naquele dia; na lista de tablets, os que já têm reserva no dia aparecem marcados. Tablets em manutenção não entram na conta.
+- **Calendário de reservas:** na aba Reservas, o calendário mostra, para cada dia dentro do prazo de 7 dias, quantos tablets estão livres o dia todo (verde: há livres; amarelo: poucos; vermelho: nenhum). Clicar em um dia preenche as datas do formulário e mostra quem reservou o quê naquele dia; na lista de tablets, os que já têm reserva no dia aparecem marcados. Tablets em manutenção não entram na conta; no dia de hoje, tablets com bateria abaixo do mínimo também não (e o servidor recusa a reserva para hoje), porque não há tempo de recarregar. Para dias futuros a bateria não é considerada.
 - **Correções:** removido o botão "Carregar dados de exemplo". A criação de contas e os cadastros agora dizem exatamente o que já existe (e-mail ou tag); no PostgreSQL os contadores de id são alinhados na inicialização, o que evitava falsos avisos de "e-mail já existe" após importar dados.
 
 ## Arquivos
@@ -79,3 +79,18 @@ Há três perfis. Quem já tinha conta antes continua **administrador**.
 - `migrar_para_banco.py`: cópia do SQLite (ou de um MySQL antigo, só para migrar; exige `pip install pymysql` na hora) para o PostgreSQL.
 - `login.html` e `index.html`: telas (logos embutidas). `static/`: logos em PNG (opcional).
 - `frontend.py`: front-end original em Streamlit.
+
+## Reserva por quantidade
+- O professor informa **quantos tablets** precisa, para o período desejado (não escolhe tablets específicos).
+- O sistema reserva a quantidade pedida e valida a disponibilidade no período; para reservas **de hoje**, tablets com bateria abaixo do mínimo não contam como livres.
+- Na **retirada**, o professor pode pegar **qualquer tablet disponível** (com bateria suficiente); a reserva pendente é consumida automaticamente.
+- Alertas de "reserva não retirada" e "devolução pendente" são **agrupados** por reserva (um alerta/e-mail por pedido, não por tablet).
+
+## Abas de gestão
+- **Cadastros:** professores e tablets.
+- **Contas de acesso:** criação e gestão das contas de login (e-mail Gmail e senhas). Visível apenas ao administrador.
+
+## Horário de retirada e lembrete
+- O horário de início da reserva não pode ser anterior ao atual (vale o minuto atual). Para reservar "para agora", o formulário orienta usar uns 3 minutos à frente e traz o botão **Usar agora + 3 min**.
+- O professor recebe um **e-mail de lembrete 1 dia antes** da retirada (enviado pela verificação que roda a cada minuto, uma vez por reserva, agrupando os tablets do mesmo pedido). Reservas feitas com menos de 24 h de antecedência não geram lembrete, pois a confirmação já serve de aviso.
+- Bancos já existentes ganham a coluna `lembrete_enviado` automaticamente (SQLite e PostgreSQL); reservas antigas não recebem lembrete.
